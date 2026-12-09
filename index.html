@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e8edef">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>PostureMate</title>
+<style>
+:root{--bg:#e8edef;--ink:#13262d;--mute:#5d7078;--line:#c3cfd3;--good:#1d8a6e;--warn:#c98a00;--bad:#cf3f55;--accent:var(--good)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a1f;--ink:#e6eef0;--mute:#8fa5ad;--line:#26363d;--good:#3fc79f;--warn:#e8b23a;--bad:#ff6b80}}
+body.warn{--accent:var(--warn)}
+body.slouch{--accent:var(--bad)}
+body.error{--accent:var(--mute)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:460px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 20px 40px}
+header{display:flex;justify-content:space-between;align-items:baseline}
+h1{font:600 20px Georgia,"Times New Roman",serif;margin:0}
+#link{font-size:13px;color:var(--mute)}
+#link::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px}
+.say{font:500 27px/1.2 Georgia,"Times New Roman",serif;margin:18px 0 4px;min-height:66px}
+svg{display:block;width:100%;max-height:44vh}
+.readout{display:flex;align-items:baseline;gap:10px;margin-top:2px}
+#ang{font:400 74px/1 Georgia,"Times New Roman",serif;color:var(--accent);font-variant-numeric:tabular-nums}
+.unit{color:var(--mute);font-size:15px}
+.hold{height:6px;background:var(--line);border-radius:3px;margin-top:14px;overflow:hidden}
+#bar{height:100%;width:0;background:var(--accent);transition:width .6s linear}
+#holdtxt{font-size:13px;color:var(--mute);margin:6px 0 0;min-height:18px}
+dl{display:grid;grid-template-columns:repeat(3,1fr);margin:24px 0 8px;border-top:1px solid var(--line)}
+dl div{padding:12px 0 4px}
+dl div+div{padding-left:14px;border-left:1px solid var(--line)}
+dt{font-size:13px;color:var(--mute)}
+dd{margin:2px 0 0;font:400 28px Georgia,"Times New Roman",serif;font-variant-numeric:tabular-nums}
+h2{font:600 15px system-ui,sans-serif;margin:26px 0 8px}
+canvas{width:100%;height:110px;display:block;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.row{display:flex;gap:10px;margin-top:14px}
+button{flex:1;font:600 15px system-ui,sans-serif;padding:13px 10px;border-radius:8px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.main{background:var(--ink);color:var(--bg)}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+label{display:flex;justify-content:space-between;font-size:14px;margin-top:18px}
+label output{font-variant-numeric:tabular-nums;color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--accent);margin:8px 0 0}
+#pair{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+#pair[hidden]{display:none}
+#pair div{max-width:380px;width:100%}
+#pair h2{font:500 28px/1.2 Georgia,"Times New Roman",serif;margin:0 0 10px}
+#pair p{color:var(--mute);font-size:14px;line-height:1.5;margin:0 0 18px}
+#pair input{width:100%;font:500 18px system-ui,sans-serif;padding:13px;border-radius:8px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);margin-bottom:12px}
+#pairerr{color:var(--bad);font-size:13px;min-height:18px;margin:0 0 8px}
+.linkbtn{all:unset;color:var(--ink);text-decoration:underline;cursor:pointer;font-size:14px}
+.linkbtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#toast{min-height:20px;font-size:13px;color:var(--mute);margin:10px 0 0}
+</style></head>
+<body class="error">
+<section id="pair" hidden>
+  <div>
+    <h2>Connect your PostureMate</h2>
+    <p>Enter the device code you set in the device firmware (<code>DEVICE_ID</code>). Letters, numbers and hyphens only.</p>
+    <input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="for example: dhwani-4821">
+    <p id="pairerr"></p>
+    <button class="main" id="connect">Connect</button>
+  </div>
+</section>
+<main>
+  <header><h1>PostureMate</h1><span id="link">connecting</span></header>
+  <p class="say" id="say">Waiting for your device...</p>
+
+  <svg id="spine" viewBox="0 0 240 290" role="img" aria-label="Side view of your spine tilting with your posture">
+    <g id="ghost"></g>
+    <g id="verts"></g>
+  </svg>
+
+  <div class="readout"><span id="ang">0.0</span><span class="unit">&deg; from straight</span></div>
+  <div class="hold"><div id="bar"></div></div>
+  <p id="holdtxt"></p>
+
+  <dl>
+    <div><dt>Slouches</dt><dd id="n">0</dd></div>
+    <div><dt>Time slouched</dt><dd id="bad">0:00</dd></div>
+    <div><dt>Good posture</dt><dd id="good">100%</dd></div>
+  </dl>
+
+  <h2>Last minute</h2>
+  <canvas id="trace"></canvas>
+
+  <div class="row">
+    <button class="main" id="cal">Set straight posture</button>
+    <button id="test">Test buzz</button>
+  </div>
+  <p id="toast"></p>
+
+  <h2>Settings</h2>
+  <label for="th">Slouch angle <output id="thv">20&deg;</output></label>
+  <input type="range" id="th" min="8" max="45" step="1" value="20">
+  <label for="hs">Buzz after <output id="hsv">10 s</output></label>
+  <input type="range" id="hs" min="3" max="30" step="1" value="10">
+
+  <h2>Device</h2>
+  <p style="margin:0;font-size:14px">Connected to <b id="devname"></b> &nbsp; <button class="linkbtn" id="change">Change device</button></p>
+  <div class="row" id="installrow" hidden><button id="install">Install app on this phone</button></div>
+  <p id="iosnote" hidden style="font-size:13px;color:var(--mute)">On iPhone: tap the Share icon in Safari, then Add to Home Screen.</p>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, onValue, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+/* ====== 1. PASTE YOUR FIREBASE CONFIG HERE (Firebase console > Project settings > Your apps) ====== */
+const firebaseConfig = {
+  apiKey:      "AIzaSyC7jP-fqkGKKnr_Fb3tgqEoKetCTvyxJ10",
+  authDomain:  "posturemate2.firebaseapp.com",
+  databaseURL: "https://posturemate2-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:   "posturemate2",
+  appId:       "1:832330375991:web:2bcc920f2ac3a6fccc70b2"
+};
+/* ================================================================================================ */
+
+const db = getDatabase(initializeApp(firebaseConfig));
+const $ = id => document.getElementById(id);
+
+const SAY = {
+  good:  "Sitting tall. Keep it up.",
+  warn:  "Leaning. Sit back before it buzzes.",
+  slouch:"Slouching. Straighten up to stop the buzz.",
+  error: "Sensor not found. Check the wiring."
+};
+let cfg = {th:20, hs:10}, target = 0, shown = 0, trace = [], firstData = true;
+let lastUp = null, lastUpAt = 0;
+
+/* ---------- spine drawing ---------- */
+const NS = "http://www.w3.org/2000/svg", N = 11, STEP = 21, BX = 120, BY = 268;
+const verts = $("verts"), ghost = $("ghost"), els = [];
+for (let i = 0; i < N; i++) {
+  const r = document.createElementNS(NS, "rect"), w = 46 - i * 1.4;
+  r.setAttribute("x", -w / 2); r.setAttribute("y", -7);
+  r.setAttribute("width", w); r.setAttribute("height", 14); r.setAttribute("rx", 6);
+  r.setAttribute("fill", "var(--accent)"); r.setAttribute("opacity", (0.5 + i * 0.045).toFixed(2));
+  verts.appendChild(r); els.push(r);
+}
+const head = document.createElementNS(NS, "circle");
+head.setAttribute("r", 17); head.setAttribute("fill", "none");
+head.setAttribute("stroke", "var(--accent)"); head.setAttribute("stroke-width", 4);
+verts.appendChild(head);
+
+function line(a, dash, op) {
+  const rad = a * Math.PI / 180, L = 250;
+  const l = document.createElementNS(NS, "line");
+  l.setAttribute("x1", BX); l.setAttribute("y1", BY);
+  l.setAttribute("x2", BX + Math.sin(rad) * L); l.setAttribute("y2", BY - Math.cos(rad) * L);
+  l.setAttribute("stroke", "var(--mute)"); l.setAttribute("stroke-width", 1.5);
+  l.setAttribute("stroke-dasharray", dash); l.setAttribute("opacity", op);
+  ghost.appendChild(l);
+}
+function drawGhost() { ghost.innerHTML = ""; line(0, "2 5", 0.8); line(cfg.th, "6 5", 0.7); line(-cfg.th, "6 5", 0.7); }
+function draw(dev) {
+  let x = BX, y = BY, a = 0;
+  for (let i = 0; i < N; i++) {
+    a = dev * (i + 1) / N;
+    const rad = a * Math.PI / 180;
+    x += Math.sin(rad) * STEP; y -= Math.cos(rad) * STEP;
+    els[i].setAttribute("transform", "translate(" + x.toFixed(1) + "," + y.toFixed(1) + ") rotate(" + a.toFixed(1) + ")");
+  }
+  const rad = a * Math.PI / 180;
+  head.setAttribute("cx", (x + Math.sin(rad) * 30).toFixed(1));
+  head.setAttribute("cy", (y - Math.cos(rad) * 30).toFixed(1));
+}
+(function frame() { shown += (target - shown) * 0.12; draw(shown); requestAnimationFrame(frame); })();
+drawGhost();
+
+/* ---------- trace chart ---------- */
+const cv = $("trace"), cx = cv.getContext("2d");
+function plot() {
+  const r = window.devicePixelRatio || 1;
+  cv.width = cv.clientWidth * r; cv.height = cv.clientHeight * r;
+  const W = cv.width, H = cv.height, R = 50, y = v => H / 2 - Math.max(-R, Math.min(R, v)) / R * H / 2;
+  cx.clearRect(0, 0, W, H);
+  cx.fillStyle = getComputedStyle(document.body).getPropertyValue("--mute");
+  cx.globalAlpha = 0.14; cx.fillRect(0, y(cfg.th), W, y(-cfg.th) - y(cfg.th)); cx.globalAlpha = 1;
+  cx.strokeStyle = getComputedStyle(document.body).getPropertyValue("--accent");
+  cx.lineWidth = 2.5 * r; cx.lineJoin = "round"; cx.beginPath();
+  trace.forEach((v, i) => { const px = i / 59 * W; i ? cx.lineTo(px, y(v)) : cx.moveTo(px, y(v)); });
+  cx.stroke();
+}
+
+/* ---------- live data from Firebase ---------- */
+const mmss = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+function offline(msg) {
+  document.body.className = "error";
+  $("link").textContent = "offline";
+  $("say").textContent = msg;
+  $("holdtxt").textContent = "";
+}
+let unsub = null, code = null;
+function connect(c) {
+  if (unsub) unsub();
+  code = c; localStorage.setItem("pm_code", c);
+  $("devname").textContent = c;
+  trace = []; firstData = true; lastUp = null; target = 0;
+  document.body.className = "error"; $("link").textContent = "connecting";
+  $("say").textContent = "Waiting for your device...";
+  unsub = onValue(ref(db, "posture/" + c + "/live"), snap => {
+  const d = snap.val();
+  if (!d) { offline("No data yet. Power on your PostureMate."); return; }
+  lastUp = d.up; lastUpAt = Date.now();
+  document.body.className = d.st;
+  $("link").textContent = d.st === "error" ? "no sensor" : "live";
+  $("say").textContent = SAY[d.st] || "";
+  target = d.a; trace.push(d.a); if (trace.length > 60) trace.shift();
+  $("ang").textContent = (d.a >= 0 ? "+" : "") + Number(d.a).toFixed(1);
+  const pct = d.ht ? Math.min(100, d.hp / d.ht * 100) : 0;
+  $("bar").style.width = pct + "%";
+  $("holdtxt").textContent = d.st === "warn" ? "Buzz in " + Math.max(0, Math.ceil((d.ht - d.hp) / 1000)) + " s" :
+                             d.st === "slouch" ? "Buzzing until you straighten up" : "";
+  $("n").textContent = d.n; $("bad").textContent = mmss(d.bad); $("good").textContent = d.good + "%";
+  if (firstData || d.th !== cfg.th || d.hs !== cfg.hs) {
+    if (document.activeElement !== $("th") && document.activeElement !== $("hs")) {
+      cfg.th = d.th; cfg.hs = d.hs;
+      $("th").value = d.th; $("hs").value = d.hs;
+      $("thv").innerHTML = d.th + "&deg;"; $("hsv").textContent = d.hs + " s";
+      drawGhost(); firstData = false;
+    }
+  }
+  plot();
+}, err => offline("Cannot reach the database. Check your Firebase config and rules."));
+}
+
+/* The device sends a counter ("up") with every update. If it stops changing, the device is off. */
+setInterval(() => {
+  if (code && code.startsWith("demo")) return;   /* demo codes never show offline */
+  if (lastUp !== null && Date.now() - lastUpAt > 12000) offline("Device is offline. Check its power and Wi-Fi.");
+}, 3000);
+
+/* ---------- controls (commands the device picks up) ---------- */
+function toast(t) { $("toast").textContent = t; setTimeout(() => { if ($("toast").textContent === t) $("toast").textContent = ""; }, 4000); }
+const send = obj => update(ref(db, "posture/" + code + "/cmd"), obj);
+$("cal").onclick  = () => send({cal: Date.now()}).then(() => { trace = []; toast("Sent. Sit straight, the device will reset to 0."); });
+$("test").onclick = () => send({test: Date.now()}).then(() => toast("Sent. The device will buzz shortly."));
+$("th").oninput = () => { $("thv").innerHTML = $("th").value + "&deg;"; cfg.th = +$("th").value; drawGhost(); };
+$("hs").oninput = () => { $("hsv").textContent = $("hs").value + " s"; };
+$("th").onchange = () => send({th: +$("th").value}).then(() => toast("Angle saved."));
+$("hs").onchange = () => send({hs: +$("hs").value}).then(() => toast("Delay saved."));
+window.addEventListener("resize", plot);
+
+/* ---------- pairing ---------- */
+function showPair(msg) { $("pairerr").textContent = msg || ""; $("code").value = code || ""; $("pair").hidden = false; }
+$("connect").onclick = () => {
+  const c = $("code").value.trim().toLowerCase();
+  if (!/^[a-z0-9-]{4,32}$/.test(c)) { $("pairerr").textContent = "Use 4 to 32 letters, numbers or hyphens."; return; }
+  $("pair").hidden = true; connect(c);
+};
+$("code").addEventListener("keydown", e => { if (e.key === "Enter") $("connect").click(); });
+$("change").onclick = () => showPair("");
+const saved = localStorage.getItem("pm_code");
+if (saved) connect(saved); else showPair("");
+
+/* ---------- install as an app ---------- */
+let deferred = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; $("installrow").hidden = false; });
+$("install").onclick = async () => { if (deferred) { deferred.prompt(); deferred = null; $("installrow").hidden = true; } };
+window.addEventListener("appinstalled", () => { $("installrow").hidden = true; });
+if (/iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone) $("iosnote").hidden = false;
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body></html>
